@@ -1,0 +1,178 @@
+/* ── PSP Custom Properties ────────────────────────────────────────────
+   Dark-mode (default) and light-mode design tokens for all PSP UI.
+─────────────────────────────────────────────────────────────────── */
+:root {
+  --psp-bg-primary: #0f1419;
+  --psp-bg-secondary: #1e2228;
+  --psp-bg-surface: #16191f;
+  --psp-bg-elevated: #1a2332;
+  --psp-border: #414d5c;
+  --psp-border-light: #2d3139;
+  --psp-text-primary: #e8eaed;
+  --psp-text-secondary: #b4b8bf;
+  --psp-text-muted: #8c8c8c;
+  --psp-accent: #0972d3;
+  --psp-danger: #e8001c;
+  --psp-success: #29a368;
+  --psp-warning: #f89256;
+}
+
+body.psp-light {
+  --psp-bg-primary: #ffffff;
+  --psp-bg-secondary: #fafafa;
+  --psp-bg-surface: #f2f3f3;
+  --psp-bg-elevated: #ffffff;
+  --psp-border: #d5dbdb;
+  --psp-border-light: #e9ebed;
+  --psp-text-primary: #16191f;
+  --psp-text-secondary: #414d5c;
+  --psp-text-muted: #687078;
+  --psp-accent: #0972d3;
+  --psp-danger: #d91515;
+  --psp-success: #037f0c;
+  --psp-warning: #d97706;
+}
+
+/* ── CrowdStrike Red Cloudscape theme ─────────────────────────────
+   Overrides Cloudscape's default blue primary scale with red,
+   matching CrowdStrike's brand palette on a dark background.
+─────────────────────────────────────────────────────────────────── */
+html body {
+  --color-primary-50-1y05xv: #fff1f1 !important;
+  --color-primary-100-f62fz9: #ffe0e0 !important;
+  --color-primary-200-vubr4w: #ffc5c5 !important;
+  --color-primary-300-5q65ox: #ff9a9a !important;
+  --color-primary-400-n8h4bx: #ff5c5c !important;
+  --color-primary-500-q9c16y: #e8001c !important;
+  --color-primary-600-1lcy1k: #cc0018 !important;
+  --color-primary-700-n6k121: #a80014 !important;
+  --color-primary-800-j9rj38: #8a0010 !important;
+  --color-primary-900-a5kqrr: #6b000c !important;
+}
+
+/* ── TopNavigation title fix ─────────────────────────────────────── */
+[class*="awsui_identity"] {
+  overflow: visible !important;
+  max-width: none !important;
+  min-width: 200px !important;
+}
+[class*="awsui_identity"] [class*="awsui_title"] {
+  overflow: visible !important;
+  max-width: none !important;
+  white-space: nowrap !important;
+}
+[class*="awsui_identity"] a {
+  overflow: visible !important;
+  max-width: none !important;
+}
+
+/* ── Empty State ─────────────────────────────────────────────────── */
+.psp-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.psp-empty-state-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+  opacity: 0.6;
+}
+
+.psp-empty-state-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--psp-text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.psp-empty-state-description {
+  font-size: 0.875rem;
+  color: var(--psp-text-muted);
+  max-width: 320px;
+}
+
+/* ── Toast Container ─────────────────────────────────────────────── */
+.toast-container {
+  position: fixed;
+  top: 60px;
+  right: 16px;
+  z-index: 9999;
+  max-width: 480px;
+  width: 100%;
+  pointer-events: none;
+}
+
+.toast-container > * {
+  pointer-events: auto;
+}
+
+/* ── Keyboard Shortcut Hints ─────────────────────────────────────── */
+.kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 0.75rem;
+  font-family: monospace;
+  line-height: 1.4;
+  color: var(--psp-text-secondary);
+  background: var(--psp-bg-elevated);
+  border: 1px solid var(--psp-border-light);
+  border-radius: 3px;
+  box-shadow: 0 1px 0 var(--psp-border-light);
+}
+
+/* ── Light Mode: Authenticator polish ────────────────────────────── */
+body.psp-light [data-amplify-authenticator] {
+  --amplify-colors-background-primary: var(--psp-bg-primary);
+  --amplify-colors-background-secondary: var(--psp-bg-secondary);
+}
+
+body.psp-light [class*="awsui_navigation"] {
+  background: var(--psp-bg-surface);
+}
+
+/* ── Light Mode: TopNavigation polish ────────────────────────────── */
+body.psp-light #top-nav [class*="awsui_header"] {
+  color: var(--psp-text-primary);
+}
+
+/* ── Responsive Media Queries ────────────────────────────────────── */
+@media (max-width: 768px) {
+  [class*="awsui_column-layout"] {
+    display: block !important;
+  }
+
+  [class*="awsui_column-layout"] > * {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-bottom: 1rem;
+  }
+
+  .toast-container {
+    right: 8px;
+    left: 8px;
+    max-width: none;
+  }
+
+  .psp-empty-state {
+    padding: 2rem 1rem;
+  }
+
+  [class*="awsui_split-panel"] {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 480px) {
+  [class*="awsui_identity"] {
+    min-width: 120px !important;
+  }
+
+  [class*="awsui_identity"] [class*="awsui_title"] {
+    font-size: 0.875rem !important;
+  }
+}

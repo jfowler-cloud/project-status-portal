@@ -1,0 +1,50 @@
+version: 0.2
+
+env:
+  variables:
+    PIPELINE_CONFIG: "{}"
+    PROD_ACCOUNT_ID: ""
+    PROD_ROLE_ARN: ""
+    TEST_DEV_ACCOUNT_ID: ""
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 20
+    commands:
+      - npm install -g aws-cdk
+
+  pre_build:
+    commands:
+      # Clone PSP repo from CodeCommit (we're in the dev account)
+      - pip install git-remote-codecommit --quiet
+      - git clone codecommit::us-east-1://project-status-portal /tmp/psp
+      - cd /tmp/psp
+
+      # Overlay pipeline config from DynamoDB into config.json
+      - |
+        python3 -c "
+        import json, sys
+        config = json.load(open('config.json'))
+        overlay = json.loads('$PIPELINE_CONFIG')
+        config['codecommit'] = overlay.get('codecommit', config.get('codecommit', {}))
+        json.dump(config, open('config.json', 'w'), indent=4)
+        print('Updated config.json codecommit section')
+        "
+
+  build:
+    commands:
+      - cd /tmp/psp/apps/infra
+      - npm ci
+
+      # Assume cross-account role into prod for CDK deploy
+      - |
+        CREDS=$(aws sts assume-role \
+          --role-arn "$PROD_ROLE_ARN" \
+          --role-session-name psp-deploy-pipelines \
+          --query 'Credentials' --output json)
+        export AWS_ACCESS_KEY_ID=$(echo "$CREDS" | python3 -c "import sys,json; print(json.load(sys.stdin)['AccessKeyId'])")
+        export AWS_SECRET_ACCESS_KEY=$(echo "$CREDS" | python3 -c "import sys,json; print(json.load(sys.stdin)['SecretAccessKey'])")
+        export AWS_SESSION_TOKEN=$(echo "$CREDS" | python3 -c "import sys,json; print(json.load(sys.stdin)['SessionToken'])")
+
+      - npx cdk deploy --all --require-approval never -c testDevAccountId=$TEST_DEV_ACCOUNT_ID --app "npx ts-node bin/pipeline.ts"

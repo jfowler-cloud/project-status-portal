@@ -1,0 +1,44 @@
+version: 0.2
+
+env:
+  variables:
+    POWERTOOLS_TRACE_DISABLED: "true"
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - pip install uv --quiet
+
+  pre_build:
+    commands:
+      - echo "Cloning source ($SOURCE_TYPE) branch $BRANCH for fix agent"
+      - |
+        if [ "$SOURCE_TYPE" = "codecommit" ]; then
+          pip install git-remote-codecommit --quiet
+          CREDS=$(aws sts assume-role --role-arn "$CODECOMMIT_ROLE_ARN" --role-session-name "psp-fix-agent" --query 'Credentials' --output json)
+          export AWS_ACCESS_KEY_ID=$(echo $CREDS | python3 -c "import sys,json; print(json.load(sys.stdin)['AccessKeyId'])")
+          export AWS_SECRET_ACCESS_KEY=$(echo $CREDS | python3 -c "import sys,json; print(json.load(sys.stdin)['SecretAccessKey'])")
+          export AWS_SESSION_TOKEN=$(echo $CREDS | python3 -c "import sys,json; print(json.load(sys.stdin)['SessionToken'])")
+          git clone --depth 1 --branch $BRANCH codecommit::${CODECOMMIT_REGION}://${CODECOMMIT_REPO} /tmp/repo
+          export PSP_SOURCE_TYPE=codecommit
+          export PSP_CODECOMMIT_REPO=$CODECOMMIT_REPO
+          export PSP_CODECOMMIT_REGION=$CODECOMMIT_REGION
+          export PSP_PR_TARGET_BRANCH=${PR_TARGET_BRANCH:-dev}
+        else
+          git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=$GITHUB_TOKEN"; }; f'
+          git clone --depth 1 --branch $BRANCH https://github.com/$GITHUB_REPO.git /tmp/repo
+        fi
+      - export CODEBUILD_SRC_DIR=/tmp/repo
+      - cd /tmp/repo/apps/agents
+      - uv sync --quiet
+
+  build:
+    commands:
+      - cd /tmp/repo/apps/agents
+      - uv run python fix_agent/fix_agent.py
+
+  post_build:
+    commands:
+      - echo "Fix agent completed with exit code $CODEBUILD_BUILD_SUCCEEDING"

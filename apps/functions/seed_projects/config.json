@@ -1,0 +1,155 @@
+{
+  "deploymentTier": "testing",
+  "awsRegion": "us-east-1",
+  "appName": "ProjectStatusPortal",
+
+  "projects": [
+    {
+      "id": "idea-fairy",
+      "name": "Idea Fairy",
+      "githubRepo": "jfowler-cloud/idea-fairy",
+      "branch": "main",
+      "priority": "high",
+      "highlyUtilized": true,
+      "testCommands": {
+        "backend": "cd apps/agents && uv run pytest --cov=. --cov-report=json -q && cd ../functions && uv run pytest tests/ --cov=. --cov-report=json -q",
+        "frontend": "cd apps/web && npm run test:coverage",
+        "e2e": "cd apps/web && npm run test:e2e"
+      },
+      "coverageDropThresholdPercent": 5
+    },
+    {
+      "id": "helping-hands",
+      "name": "Helping Hands",
+      "githubRepo": "jfowler-cloud/helping-hands",
+      "branch": "main",
+      "priority": "high",
+      "highlyUtilized": true,
+      "testCommands": {
+        "backend": "cd apps/agents && uv run pytest --cov=. --cov-report=json -q",
+        "frontend": "cd apps/web && npm run test:coverage",
+        "e2e": "cd apps/web && npm run test:e2e"
+      },
+      "coverageDropThresholdPercent": 3
+    },
+    {
+      "id": "resume-tailor-ai",
+      "name": "Resume Tailor AI",
+      "githubRepo": "jfowler-cloud/resume-tailor-ai",
+      "branch": "main",
+      "priority": "medium",
+      "highlyUtilized": false,
+      "testCommands": {
+        "backend": "cd apps/agents && uv run pytest --cov=. --cov-report=json -q",
+        "frontend": "cd apps/web && npm run test:coverage",
+        "e2e": null
+      },
+      "coverageDropThresholdPercent": 8
+    },
+    {
+      "id": "project-planner-ai",
+      "name": "Project Planner AI",
+      "githubRepo": "jfowler-cloud/project-planner-ai",
+      "branch": "main",
+      "priority": "high",
+      "highlyUtilized": true,
+      "testCommands": {
+        "backend": "cd apps/functions && uv run pytest tests/ --cov=. --cov-report=json -q",
+        "frontend": "cd apps/web && npm run test:coverage",
+        "e2e": "cd apps/web && npm run test:e2e"
+      },
+      "coverageDropThresholdPercent": 5
+    },
+    {
+      "id": "scaffold-ai",
+      "name": "Scaffold AI",
+      "githubRepo": "jfowler-cloud/scaffold-ai",
+      "sourceType": "github",
+      "codecommitRepo": "scaffold-ai",
+      "codecommitRegion": "us-east-1",
+      "branch": "main",
+      "priority": "high",
+      "highlyUtilized": true,
+      "testCommands": {
+        "backend": "cd apps/backend && uv run pytest tests/ --cov=src/ --cov-report=json -q && cd ../functions && uv run pytest tests/ --cov=. --cov-report=json -q",
+        "frontend": "cd apps/web && npm run test:coverage",
+        "e2e": "cd apps/web && npm run test:e2e"
+      },
+      "coverageDropThresholdPercent": 5
+    },
+    {
+      "id": "project-status-portal",
+      "name": "Project Status Portal",
+      "githubRepo": "jfowler-cloud/project-status-portal",
+      "sourceType": "github",
+      "codecommitRepo": "project-status-portal",
+      "codecommitRegion": "us-east-1",
+      "branch": "main",
+      "priority": "high",
+      "highlyUtilized": true,
+      "testCommands": {
+        "backend": "cd apps/agents && uv run pytest tests/ --cov=. --cov-report=json -q && cd ../functions && uv run pytest tests/ --cov=. --cov-report=json -q",
+        "frontend": "cd apps/web && npm run test:coverage",
+        "e2e": "cd apps/web && npm run test:e2e"
+      },
+      "coverageDropThresholdPercent": 3
+    }
+  ],
+
+  "schedules": {
+    "dailyCheck": "cron(0 9 * * ? *)"
+  },
+
+  "slack": {
+    "webhookParameterName": "psp/slack-webhook-url"
+  },
+
+  "github": {
+    "tokenSecretName": "psp/github-pat",
+    "defaultBranch": "main",
+    "prTargetBranch": "main",
+    "prDraft": true
+  },
+
+  "models": {
+    "testing": {
+      "fixAgent": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "complexFixAgent": "us.anthropic.claude-opus-4-5-20251101-v1:0"
+    },
+    "optimized": {
+      "fixAgent": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+      "complexFixAgent": "us.anthropic.claude-opus-4-5-20251101-v1:0"
+    },
+    "premium": {
+      "fixAgent": "us.anthropic.claude-opus-4-5-20251101-v1:0",
+      "complexFixAgent": "us.anthropic.claude-opus-4-5-20251101-v1:0"
+    }
+  },
+
+  "findings": {
+    "autoFixSeverities": ["CRITICAL", "HIGH"],
+    "requireHighlyUtilized": true,
+    "coverageDropThresholdPercent": 5,
+    "runtimeDeprecationThresholds": {
+      "critical": 30,
+      "high": 90,
+      "medium": 180
+    }
+  },
+
+  "codebuild": {
+    "testRunnerTimeout": 15,
+    "fixAgentTimeout": 10,
+    "complexFixAgentTimeout": 60,
+    "complexFixComputeType": "BUILD_GENERAL1_MEDIUM",
+    "perSuiteTimeout": 300,
+    "computeType": "BUILD_GENERAL1_SMALL",
+    "image": "aws/codebuild/standard:7.0",
+    "maxConsecutiveSetupFailures": 3
+  },
+
+  "bedrock": {
+    "maxTokens": 8192,
+    "temperature": 0.1
+  }
+}

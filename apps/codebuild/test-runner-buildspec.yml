@@ -1,0 +1,100 @@
+version: 0.2
+
+env:
+  variables:
+    POWERTOOLS_TRACE_DISABLED: "true"
+    POWERTOOLS_METRICS_DISABLED: "true"
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+      nodejs: 20
+    commands:
+      - pip install uv --quiet
+      - npm install -g pnpm --quiet
+
+  pre_build:
+    commands:
+      - echo "Cloning source ($SOURCE_TYPE) branch $BRANCH"
+      - |
+        if [ "$SOURCE_TYPE" = "codecommit" ]; then
+          pip install git-remote-codecommit --quiet
+          CREDS=$(aws sts assume-role --role-arn "$CODECOMMIT_ROLE_ARN" --role-session-name "psp-test-runner" --query 'Credentials' --output json)
+          export AWS_ACCESS_KEY_ID=$(echo $CREDS | python3 -c "import sys,json; print(json.load(sys.stdin)['AccessKeyId'])")
+          export AWS_SECRET_ACCESS_KEY=$(echo $CREDS | python3 -c "import sys,json; print(json.load(sys.stdin)['SecretAccessKey'])")
+          export AWS_SESSION_TOKEN=$(echo $CREDS | python3 -c "import sys,json; print(json.load(sys.stdin)['SessionToken'])")
+          git clone --depth 1 --branch $BRANCH codecommit::${CODECOMMIT_REGION}://${CODECOMMIT_REPO} /tmp/repo
+          unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+        else
+          GITHUB_TOKEN=$(aws secretsmanager get-secret-value --secret-id "$GITHUB_TOKEN_SECRET" --query SecretString --output text 2>/dev/null || true)
+          if [ -n "$GITHUB_TOKEN" ]; then
+            git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=$GITHUB_TOKEN"; }; f'
+          fi
+          git clone --depth 1 --branch $BRANCH https://github.com/$GITHUB_REPO.git /tmp/repo
+        fi
+      - cd /tmp/repo
+
+  build:
+    commands:
+      # Backend tests — agents
+      - |
+        if [ -d "/tmp/repo/apps/agents" ]; then
+          cd /tmp/repo/apps/agents
+          uv sync --quiet
+          uv run pytest tests/ --cov=. --cov-report=json -q --json-report --json-report-file=/tmp/backend-results.json || true
+          cp coverage.json /tmp/backend-coverage.json || true
+        fi
+      # Backend tests — backend (scaffold-ai pattern)
+      - |
+        if [ -d "/tmp/repo/apps/backend" ]; then
+          cd /tmp/repo/apps/backend
+          uv sync --quiet
+          uv run pytest tests/ --cov=src/ --cov-report=json -q --json-report --json-report-file=/tmp/backend-results.json || true
+          cp coverage.json /tmp/backend-coverage.json || true
+        fi
+      # Functions tests
+      - |
+        if [ -d "/tmp/repo/apps/functions" ]; then
+          cd /tmp/repo/apps/functions
+          uv sync --quiet
+          uv run pytest tests/ --cov=. --cov-report=json -q --json-report --json-report-file=/tmp/functions-results.json || true
+        fi
+      # Frontend tests
+      - |
+        if [ -d "/tmp/repo/apps/web" ]; then
+          cd /tmp/repo/apps/web
+          if [ -f "pnpm-lock.yaml" ]; then
+            pnpm install --frozen-lockfile --quiet || pnpm install --quiet
+          else
+            npm ci --quiet
+          fi
+          npm run test:coverage -- --reporter=json --outputFile=/tmp/frontend-results.json || true
+          cp coverage/coverage-final.json /tmp/frontend-coverage.json || true
+        fi
+      # E2E tests
+      - |
+        if [ -d "/tmp/repo/apps/web" ] && [ -f "/tmp/repo/apps/web/playwright.config.ts" ]; then
+          cd /tmp/repo/apps/web
+          # Ensure deps are installed (may have been done in frontend step)
+          if [ ! -d "node_modules" ]; then
+            if [ -f "pnpm-lock.yaml" ]; then
+              pnpm install --frozen-lockfile --quiet || pnpm install --quiet
+            else
+              npm ci --quiet
+            fi
+          fi
+          npx playwright install chromium --with-deps
+          npm run build:e2e || true
+          npm run test:e2e -- --reporter=json --output=/tmp/e2e-results.json || true
+        fi
+
+  post_build:
+    commands:
+      - echo "Uploading artifacts to S3"
+      - aws s3 cp /tmp/backend-results.json s3://$ARTIFACTS_BUCKET/$RUN_ID/$PROJECT_ID/backend-results.json || true
+      - aws s3 cp /tmp/backend-coverage.json s3://$ARTIFACTS_BUCKET/$RUN_ID/$PROJECT_ID/backend-coverage.json || true
+      - aws s3 cp /tmp/functions-results.json s3://$ARTIFACTS_BUCKET/$RUN_ID/$PROJECT_ID/functions-results.json || true
+      - aws s3 cp /tmp/frontend-results.json s3://$ARTIFACTS_BUCKET/$RUN_ID/$PROJECT_ID/frontend-results.json || true
+      - aws s3 cp /tmp/frontend-coverage.json s3://$ARTIFACTS_BUCKET/$RUN_ID/$PROJECT_ID/frontend-coverage.json || true
+      - aws s3 cp /tmp/e2e-results.json s3://$ARTIFACTS_BUCKET/$RUN_ID/$PROJECT_ID/e2e-results.json || true

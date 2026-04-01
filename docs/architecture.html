@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Status Portal — Architecture Overview</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0a0e1a;
+            color: #c8cdd8;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #1a0a2e 0%, #2d1045 30%, #4a1942 60%, #8b1a1a 100%);
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: radial-gradient(ellipse at 30% 50%, rgba(232, 0, 28, 0.12) 0%, transparent 70%),
+                        radial-gradient(ellipse at 70% 50%, rgba(168, 85, 247, 0.08) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ff6b8a, #e8001c, #ff4466);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+            position: relative;
+        }
+        .header p {
+            color: #a0a8b8;
+            font-size: 1.1rem;
+            font-weight: 300;
+            position: relative;
+        }
+
+        /* Stats Row */
+        .stats-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            padding: 2rem;
+            flex-wrap: wrap;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #141825 0%, #1a1f30 100%);
+            border: 1px solid #252a3a;
+            border-radius: 12px;
+            padding: 1.25rem 2rem;
+            text-align: center;
+            min-width: 160px;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            border-color: #3a3f52;
+        }
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 800;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+        .stat-label {
+            font-size: 0.8rem;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 600;
+        }
+        .stat-agents .stat-number { color: #a78bfa; }
+        .stat-functions .stat-number { color: #34d399; }
+        .stat-stacks .stat-number { color: #60a5fa; }
+        .stat-tables .stat-number { color: #fbbf24; }
+
+        /* Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem 3rem;
+        }
+
+        /* Section */
+        .section {
+            margin-bottom: 2.5rem;
+        }
+        .section-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #e2e6f0;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        .section-title .icon {
+            font-size: 1.2rem;
+        }
+
+        /* Card Grid */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.25rem;
+        }
+        @media (max-width: 768px) {
+            .card-grid { grid-template-columns: 1fr; }
+        }
+        .card {
+            background: #12162480;
+            border: 1px solid #1e2335;
+            border-radius: 12px;
+            padding: 1.5rem;
+            border-top: 3px solid transparent;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .card:hover {
+            background: #141828;
+            border-color: #2a2f45;
+        }
+        .card-agents { border-top-color: #a78bfa; }
+        .card-functions { border-top-color: #34d399; }
+        .card-infra { border-top-color: #60a5fa; }
+        .card-web { border-top-color: #f472b6; }
+
+        .card h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #e2e6f0;
+            margin-bottom: 0.75rem;
+        }
+        .card-agents h3 { color: #a78bfa; }
+        .card-functions h3 { color: #34d399; }
+        .card-infra h3 { color: #60a5fa; }
+        .card-web h3 { color: #f472b6; }
+
+        .card ul {
+            list-style: none;
+            padding: 0;
+        }
+        .card li {
+            padding: 0.4rem 0;
+            font-size: 0.9rem;
+            border-bottom: 1px solid #1a1f30;
+            display: flex;
+            gap: 0.5rem;
+            align-items: flex-start;
+        }
+        .card li:last-child { border-bottom: none; }
+        .card li .bullet {
+            flex-shrink: 0;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            margin-top: 0.5rem;
+        }
+        .card-agents .bullet { background: #a78bfa; }
+        .card-functions .bullet { background: #34d399; }
+        .card-infra .bullet { background: #60a5fa; }
+        .card-web .bullet { background: #f472b6; }
+
+        .item-name {
+            font-weight: 600;
+            color: #d1d5e0;
+        }
+        .item-detail {
+            color: #8890a0;
+            font-size: 0.85rem;
+        }
+
+        /* Coverage Section */
+        .coverage-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+        }
+        .coverage-item {
+            background: #12162480;
+            border: 1px solid #1e2335;
+            border-radius: 10px;
+            padding: 1.25rem;
+        }
+        .coverage-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #d1d5e0;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        .coverage-pct {
+            font-weight: 700;
+        }
+        .coverage-bar {
+            background: #1a1f30;
+            border-radius: 6px;
+            height: 8px;
+            overflow: hidden;
+        }
+        .coverage-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 1s ease;
+        }
+        .coverage-fill.green { background: linear-gradient(90deg, #059669, #34d399); }
+        .coverage-fill.yellow { background: linear-gradient(90deg, #d97706, #fbbf24); }
+        .coverage-fill.blue { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+        .coverage-fill.purple { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+        .coverage-detail {
+            font-size: 0.75rem;
+            color: #6b7280;
+            margin-top: 0.4rem;
+        }
+
+        /* Tables */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #12162480;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #1e2335;
+        }
+        .data-table thead {
+            background: #181d2e;
+        }
+        .data-table th {
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #8890a0;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            border-bottom: 1px solid #252a3a;
+        }
+        .data-table td {
+            padding: 0.75rem 1rem;
+            font-size: 0.9rem;
+            border-bottom: 1px solid #1a1f30;
+        }
+        .data-table tr:last-child td { border-bottom: none; }
+        .data-table tr:hover td {
+            background: #1a1f3040;
+        }
+        .data-table code {
+            background: #1e2335;
+            padding: 0.15rem 0.45rem;
+            border-radius: 4px;
+            font-size: 0.82rem;
+            color: #a78bfa;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+        }
+        .data-table .gsi {
+            color: #fbbf24;
+            font-size: 0.82rem;
+        }
+
+        /* Tier badges */
+        .tier-badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+        }
+        .tier-testing {
+            background: #1e3a2f;
+            color: #34d399;
+            border: 1px solid #2d4a3e;
+        }
+        .tier-optimized {
+            background: #2a2518;
+            color: #fbbf24;
+            border: 1px solid #3a3528;
+        }
+        .tier-premium {
+            background: #2d1a3a;
+            color: #c084fc;
+            border: 1px solid #3d2a4a;
+        }
+
+        /* Tech Stack Pills */
+        .pill-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.4rem 0.85rem;
+            border-radius: 20px;
+            font-size: 0.82rem;
+            font-weight: 500;
+            border: 1px solid;
+            transition: transform 0.15s;
+        }
+        .pill:hover { transform: translateY(-1px); }
+        .pill-frontend { background: #1a1028; color: #f472b6; border-color: #2d1a3a; }
+        .pill-backend { background: #0f1f1a; color: #34d399; border-color: #1a2f28; }
+        .pill-ai { background: #1a1528; color: #a78bfa; border-color: #2a2040; }
+        .pill-infra { background: #101828; color: #60a5fa; border-color: #1a2838; }
+        .pill-testing { background: #1a1a10; color: #fbbf24; border-color: #2a2a18; }
+        .pill-security { background: #1f1018; color: #fb7185; border-color: #2f1a28; }
+
+        /* Auth Section */
+        .auth-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+        }
+        @media (max-width: 768px) {
+            .auth-grid { grid-template-columns: 1fr; }
+        }
+        .auth-card {
+            background: #12162480;
+            border: 1px solid #1e2335;
+            border-radius: 10px;
+            padding: 1.25rem;
+        }
+        .auth-card h4 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 0.6rem;
+        }
+        .auth-card.users h4 { color: #34d399; }
+        .auth-card.admins h4 { color: #60a5fa; }
+        .auth-card.leadership h4 { color: #fbbf24; }
+        .auth-card ul {
+            list-style: none;
+            padding: 0;
+        }
+        .auth-card li {
+            font-size: 0.85rem;
+            padding: 0.25rem 0;
+            color: #8890a0;
+        }
+
+        /* Workflow Pipeline */
+        .pipeline-flow {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            padding: 1.5rem;
+            background: #12162480;
+            border: 1px solid #1e2335;
+            border-radius: 12px;
+            overflow-x: auto;
+        }
+        .pipeline-step {
+            background: #1a1f30;
+            border: 1px solid #252a3a;
+            border-radius: 8px;
+            padding: 0.5rem 0.85rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #d1d5e0;
+            white-space: nowrap;
+        }
+        .pipeline-arrow {
+            color: #4a5060;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+        .pipeline-step.trigger { border-color: #a78bfa; color: #a78bfa; }
+        .pipeline-step.compute { border-color: #60a5fa; color: #60a5fa; }
+        .pipeline-step.function { border-color: #34d399; color: #34d399; }
+        .pipeline-step.choice { border-color: #fbbf24; color: #fbbf24; }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: #4a5060;
+            font-size: 0.8rem;
+            border-top: 1px solid #1a1f30;
+            margin-top: 1rem;
+        }
+        .footer a {
+            color: #e8001c;
+            text-decoration: none;
+        }
+        .footer a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+    <h1>Project Status Portal</h1>
+    <p>Cross-Repository CI/CD Intelligence Dashboard</p>
+</div>
+
+<!-- Stats Row -->
+<div class="stats-row">
+    <div class="stat-card stat-agents">
+        <span class="stat-number">5</span>
+        <span class="stat-label">CDK Stacks</span>
+    </div>
+    <div class="stat-card stat-stacks">
+        <span class="stat-number">13</span>
+        <span class="stat-label">Lambda Functions</span>
+    </div>
+    <div class="stat-card stat-functions">
+        <span class="stat-number">6</span>
+        <span class="stat-label">DynamoDB Tables</span>
+    </div>
+    <div class="stat-card stat-tables">
+        <span class="stat-number">4</span>
+        <span class="stat-label">CodeBuild Agents</span>
+    </div>
+</div>
+
+<div class="container">
+
+    <!-- Architecture Cards -->
+    <div class="section">
+        <div class="section-title"><span class="icon">&#9672;</span> Architecture Components</div>
+        <div class="card-grid">
+
+            <!-- CodeBuild Agents -->
+            <div class="card card-agents">
+                <h3>CodeBuild Agents</h3>
+                <ul>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">test_runner</div>
+                            <div class="item-detail">Clones repo, installs deps, runs pytest + vitest + playwright. JSON artifacts to S3.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">fix_agent</div>
+                            <div class="item-detail">Strands agent (Haiku/Sonnet/Opus). Analyzes failures, writes fixes (3-file limit), creates draft PR.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">complex_fix_agent</div>
+                            <div class="item-detail">Strands agent (Opus). Unlimited file writes, 60-min ceiling. Admin-triggered for multi-file issues.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">deploy_guardian</div>
+                            <div class="item-detail">Strands agent (Opus). Runs <code>cdk diff</code>, analyzes for data loss/cost/security. Verdict to SSM.</div>
+                        </div>
+                    </li>
+                </ul>
+                <div class="item-detail" style="margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid #1e2335;">
+                    Coverage: <span style="color: #34d399; font-weight: 600;">99%</span> &mdash; pytest + moto, Bedrock calls mocked
+                </div>
+            </div>
+
+            <!-- Lambda Functions -->
+            <div class="card card-functions">
+                <h3>Lambda Functions</h3>
+                <ul>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">trigger_run</div>
+                            <div class="item-detail">Rate-limit, create TestRun, start Step Functions.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">trigger_complex_fix</div>
+                            <div class="item-detail">Validate, start CodeBuild complex fix.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">parse_test_results</div>
+                            <div class="item-detail">Read CodeBuild JSON artifacts, write findings to DynamoDB.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">write_project_results</div>
+                            <div class="item-detail">Update PSP-Projects, auto-disable on N failures.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">aggregate_results</div>
+                            <div class="item-detail">Compute final run summary.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">deprecation_checker</div>
+                            <div class="item-detail">Regex + date math for runtime EOL (no LLM).</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">get_run_status</div>
+                            <div class="item-detail">Frontend polling.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">list_findings</div>
+                            <div class="item-detail">Query findings by run or project.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">seed_projects</div>
+                            <div class="item-detail">CDK custom resource.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">manage_project</div>
+                            <div class="item-detail">Project CRUD.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">get_config / update_config</div>
+                            <div class="item-detail">Runtime config.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">slack_notify</div>
+                            <div class="item-detail">Block Kit webhook.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">deploy_pipelines</div>
+                            <div class="item-detail">Cross-account pipeline deploy.</div>
+                        </div>
+                    </li>
+                </ul>
+                <div class="item-detail" style="margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid #1e2335;">
+                    Coverage: <span style="color: #34d399; font-weight: 600;">99%</span> &mdash; pytest + moto, fully mocked AWS SDK
+                </div>
+            </div>
+
+            <!-- CDK Infrastructure -->
+            <div class="card card-infra">
+                <h3>CDK Infrastructure</h3>
+                <ul>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">PSP-Auth</div>
+                            <div class="item-detail">Cognito User Pool + Identity Pool + groups.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">PSP-Database</div>
+                            <div class="item-detail">6 DynamoDB tables (on-demand, PITR).</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">PSP-Storage</div>
+                            <div class="item-detail">S3 buckets (artifacts + hosting), CloudFront.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">PSP-Functions</div>
+                            <div class="item-detail">13 Lambda functions + shared layer.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">PSP-Workflow</div>
+                            <div class="item-detail">Step Functions state machine.</div>
+                        </div>
+                    </li>
+                </ul>
+                <div class="item-detail" style="margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid #1e2335;">
+                    Coverage: <span style="color: #60a5fa; font-weight: 600;">44 tests</span> &mdash; Jest snapshot + synth validation
+                </div>
+            </div>
+
+            <!-- React Frontend -->
+            <div class="card card-web">
+                <h3>React Frontend</h3>
+                <ul>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">Dashboard</div>
+                            <div class="item-detail">Projects table + SplitPanel, 10s polling.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">Run History</div>
+                            <div class="item-detail">Table + DateRangePicker, drill-down to findings.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">Findings</div>
+                            <div class="item-detail">PropertyFilter, severity badges, PR links.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">Admin</div>
+                            <div class="item-detail">Project CRUD, CodeCommit pipelines, settings.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">Audit Log</div>
+                            <div class="item-detail">Unified timeline of projects, runs, findings.</div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="bullet"></span>
+                        <div>
+                            <div class="item-name">UI Polish</div>
+                            <div class="item-detail">CSS custom props (<code>psp-</code>), toasts, keyboard shortcuts, empty states, responsive.</div>
+                        </div>
+                    </li>
+                </ul>
+                <div class="item-detail" style="margin-top: 0.75rem; padding-top: 0.5rem; border-top: 1px solid #1e2335;">
+                    Coverage: <span style="color: #60a5fa; font-weight: 600;">221 tests</span> &mdash; Vitest unit + component tests
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Workflow Pipeline -->
+    <div class="section">
+        <div class="section-title"><span class="icon">&#8635;</span> Workflow Pipeline</div>
+        <div class="pipeline-flow">
+            <span class="pipeline-step trigger">EventBridge / Admin</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step function">trigger_run</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step compute">Step Functions</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step compute">Map (per project)</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step trigger">CodeBuild Test Runner</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step function">Parallel (parse_results + deprecation_checker)</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step function">write_project_results</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step choice">Choice (Fix Agent?)</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step function">aggregate_results</span>
+            <span class="pipeline-arrow">&rarr;</span>
+            <span class="pipeline-step function">slack_notify</span>
+        </div>
+    </div>
+
+    <!-- Test Coverage -->
+    <div class="section">
+        <div class="section-title"><span class="icon">&#9632;</span> Test Coverage</div>
+        <div class="coverage-grid">
+            <div class="coverage-item">
+                <div class="coverage-label">
+                    <span>Functions (pytest + moto)</span>
+                    <span class="coverage-pct" style="color: #34d399;">99%</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill green" style="width: 99%;"></div>
+                </div>
+                <div class="coverage-detail">13 Lambda handlers, fully mocked AWS SDK</div>
+            </div>
+            <div class="coverage-item">
+                <div class="coverage-label">
+                    <span>Agents (pytest + moto)</span>
+                    <span class="coverage-pct" style="color: #34d399;">99%</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill green" style="width: 99%;"></div>
+                </div>
+                <div class="coverage-detail">4 CodeBuild agents, Bedrock calls mocked</div>
+            </div>
+            <div class="coverage-item">
+                <div class="coverage-label">
+                    <span>Infrastructure (Jest)</span>
+                    <span class="coverage-pct" style="color: #60a5fa;">44 tests</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill blue" style="width: 80%;"></div>
+                </div>
+                <div class="coverage-detail">CDK synth validation + snapshot tests</div>
+            </div>
+            <div class="coverage-item">
+                <div class="coverage-label">
+                    <span>Frontend (Vitest)</span>
+                    <span class="coverage-pct" style="color: #60a5fa;">221 tests</span>
+                </div>
+                <div class="coverage-bar">
+                    <div class="coverage-fill blue" style="width: 90%;"></div>
+                </div>
+                <div class="coverage-detail">Unit + component tests, Cloudscape mocked</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DynamoDB Tables -->
+    <div class="section">
+        <div class="section-title"><span class="icon">&#9686;</span> DynamoDB Tables</div>
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Table</th>
+                        <th>Partition Key</th>
+                        <th>Sort Key</th>
+                        <th>TTL</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>PSP-Projects</code></td>
+                        <td><code>projectId</code></td>
+                        <td>&mdash;</td>
+                        <td>&mdash;</td>
+                    </tr>
+                    <tr>
+                        <td><code>PSP-TestRuns</code></td>
+                        <td><code>runId</code></td>
+                        <td>&mdash;</td>
+                        <td>&mdash;</td>
+                    </tr>
+                    <tr>
+                        <td><code>PSP-ProjectRuns</code></td>
+                        <td><code>projectId</code></td>
+                        <td><code>runId</code></td>
+                        <td>&mdash;</td>
+                    </tr>
+                    <tr>
+                        <td><code>PSP-Findings</code></td>
+                        <td><code>findingId</code></td>
+                        <td>&mdash;</td>
+                        <td>90 days</td>
+                    </tr>
+                    <tr>
+                        <td><code>PSP-Config</code></td>
+                        <td><code>configKey</code></td>
+                        <td>&mdash;</td>
+                        <td>&mdash;</td>
+                    </tr>
+                    <tr>
+                        <td><code>PSP-ComplexFixRuns</code></td>
+                        <td><code>fixRunId</code></td>
+                        <td>&mdash;</td>
+                        <td>90 days</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Deployment Tiers -->
+    <div class="section">
+        <div class="section-title"><span class="icon">&#9650;</span> Deployment Tiers</div>
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tier</th>
+                        <th>Agent Model</th>
+                        <th>Est. Monthly Cost</th>
+                        <th>Use Case</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="tier-badge tier-testing">testing</span></td>
+                        <td>Claude Haiku 4.5</td>
+                        <td>~$3&ndash;6/mo</td>
+                        <td>Development and CI testing</td>
+                    </tr>
+                    <tr>
+                        <td><span class="tier-badge tier-optimized">optimized</span></td>
+                        <td>Claude Sonnet 4.5</td>
+                        <td>~$5&ndash;10/mo</td>
+                        <td>Cost-effective production</td>
+                    </tr>
+                    <tr>
+                        <td><span class="tier-badge tier-premium">premium</span></td>
+                        <td>Claude Opus 4.5</td>
+                        <td>~$10&ndash;20/mo</td>
+                        <td>Maximum quality analysis</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="item-detail" style="margin-top: 0.75rem;">
+            Controlled via <code>deploymentTier</code> in <code>config.json</code>. Agents: fix_agent, complex_fix_agent, deploy_guardian.
+        </div>
+    </div>
+
+    <!-- Tech Stack -->
+    <div class="section">
+        <div class="section-title"><span class="icon">&#9881;</span> Tech Stack</div>
+        <div class="pill-container">
+            <span class="pill pill-frontend">React 19</span>
+            <span class="pill pill-frontend">Vite</span>
+            <span class="pill pill-frontend">Cloudscape</span>
+            <span class="pill pill-backend">Python 3.12+</span>
+            <span class="pill pill-infra">CDK v2</span>
+            <span class="pill pill-ai">Strands SDK</span>
+            <span class="pill pill-ai">Bedrock</span>
+            <span class="pill pill-infra">DynamoDB</span>
+            <span class="pill pill-infra">S3</span>
+            <span class="pill pill-infra">CloudFront</span>
+            <span class="pill pill-infra">CodeBuild</span>
+            <span class="pill pill-infra">Step Functions</span>
+            <span class="pill pill-infra">EventBridge</span>
+            <span class="pill pill-infra">Cognito</span>
+        </div>
+    </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+    Generated on 2026-03-27 &nbsp;|&nbsp; <a href="https://github.com">Project Status Portal</a> &nbsp;|&nbsp; Dark mode by default, red accent (#e8001c)
+</div>
+
+</body>
+</html>
